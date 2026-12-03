@@ -12,7 +12,7 @@
 :root{--bg:#000;--fg:#f2f2f2;--mut:#8a8a8f;--card:#151517;--line:#2a2a2e;--amber:#ffb454;--red:#ff6b5e;--green:#5fd38d;--blue:#6aa9ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior:none;margin:0;height:100%;background:#000;color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-body{display:flex;flex-direction:column;height:100vh;height:-webkit-fill-available;padding-top:env(safe-area-inset-top)}
+body{display:flex;flex-direction:column;height:100vh;height:-webkit-fill-available;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 main{flex:1;min-height:0;position:relative}
 .view{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 16px 16px}
 .view.active{display:flex;animation:vin .22s ease-out}
@@ -30,7 +30,7 @@ h2{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
 .grow{flex:1}
 
 /* nav */
-nav{display:flex;border-top:1px solid var(--line);background:#050506;padding-bottom:env(safe-area-inset-bottom)}
+nav{order:-1;display:flex;border-bottom:1px solid var(--line);background:#050506}
 nav button{flex:1;border:0;border-radius:0;background:none;padding:8px 0 6px;font-size:10px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--amber)}
