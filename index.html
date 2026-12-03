@@ -11,11 +11,14 @@
 <style>
 :root{--bg:#000;--fg:#f2f2f2;--mut:#8a8a8f;--card:#151517;--line:#2a2a2e;--amber:#ffb454;--red:#ff6b5e;--green:#5fd38d;--blue:#6aa9ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#000;color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+html,body{overscroll-behavior:none;margin:0;height:100%;background:#000;color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body{display:flex;flex-direction:column;height:100vh;height:-webkit-fill-available;padding-top:env(safe-area-inset-top)}
 main{flex:1;min-height:0;position:relative}
 .view{position:absolute;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 16px 16px}
-.view.active{display:flex}
+.view.active{display:flex;animation:vin .22s ease-out}
+.view.fromR.active{animation-name:vinR}
+@keyframes vin{from{opacity:.2;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes vinR{from{opacity:.2;transform:translateX(28px)}to{opacity:1;transform:none}}
 button,input,select{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
 button:active{opacity:.7}
@@ -37,14 +40,18 @@ nav button.on{color:var(--amber)}
 .bigtime{font-size:min(31vw,40vh);font-weight:200;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--amber);line-height:1}
 .secs{font-size:min(6vw,7vh);font-weight:300;color:#7a5a2a;font-variant-numeric:tabular-nums;height:1.3em}
 .date{font-size:min(5vw,6vh);color:#b9b9be;margin-top:4px}
-.wx{font-size:min(4.2vw,5vh);color:var(--mut);margin-top:10px;min-height:1.3em}
+.wx{font-size:min(10vw,11vh);font-weight:300;color:var(--amber);margin-top:14px;min-height:1.2em;line-height:1.15;font-variant-numeric:tabular-nums}
+.wx small{display:block;font-size:.42em;font-weight:400;opacity:.85;margin-top:2px}
+.wx svg,.dwx svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.14em;margin-right:.12em}
+.dwx{color:var(--amber);font-size:20px;font-weight:300}
 .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
 .chip{border-radius:20px;padding:8px 14px;font-size:14px;color:#cfcfd4}
 .audiobadge{position:absolute;top:10px;left:0;right:0;text-align:center;font-size:12px;color:var(--red)}
 
+@media (orientation:landscape) and (max-height:480px){.bigtime{font-size:min(24vw,31vh)}.wx{margin-top:6px;font-size:min(7vw,9vh)}.chips{margin-top:8px}.date{margin-top:0}}
 /* pomodoro */
 #v-desk{align-items:center}
-.deskhead{display:flex;justify-content:space-between;width:100%;color:var(--mut);font-size:14px;margin-bottom:6px}
+.deskhead{display:flex;justify-content:space-between;align-items:center;width:100%;color:var(--amber);font-size:20px;font-weight:300;margin-bottom:6px}
 .modes{display:flex;gap:6px;margin:6px 0 10px}
 .modes button{padding:7px 14px;border-radius:18px;font-size:14px;color:var(--mut)}
 .modes button.on{color:#000;background:var(--fg);border-color:var(--fg)}
@@ -130,7 +137,7 @@ nav button.on{color:var(--amber)}
 
   <!-- БЮРО -->
   <section class="view" id="v-desk">
-    <div class="deskhead"><span id="dtime"></span><span id="dwx"></span></div>
+    <div class="deskhead"><span id="dtime"></span><span id="dwx" class="dwx"></span></div>
     <div class="modes" id="modes">
       <button data-mode="focus">Фокус</button><button data-mode="short">Почивка</button><button data-mode="long">Дълга</button>
     </div>
@@ -235,13 +242,32 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 S=load();
 
 /* ---------- навигация ---------- */
-function show(v){
-  $$(".view").forEach(function(el){el.classList.toggle("active",el.id==="v-"+v)});
+var ORDER=["clock","desk","media","home","set"],curView="clock";
+function show(v,fromRight){
+  var prev=curView;curView=v;
+  $$(".view").forEach(function(el){el.classList.remove("fromR");if(fromRight)el.classList.add("fromR");el.classList.toggle("active",el.id==="v-"+v)});
   $$("#nav button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-view")===v)});
-  try{location.hash=v}catch(e){}
+  try{history.replaceState(null,"","#"+v)}catch(e){}
 }
 $("#nav").addEventListener("click",function(e){var b=e.target.closest("button");if(b)show(b.getAttribute("data-view"))});
-(function(){var h=(location.hash||"").slice(1);if(["clock","desk","media","home","set"].indexOf(h)>=0)show(h)})();
+(function(){var h=(location.hash||"").slice(1);if(ORDER.indexOf(h)>=0)show(h)})();
+/* плъзгане наляво/надясно между менютата */
+(function(){
+  var x0=0,y0=0,t0=0,ok=false;
+  function blocked(el){return el&&el.closest&&el.closest("input,select,textarea,iframe,#sheetwrap,#ringing,.days")}
+  document.addEventListener("touchstart",function(e){
+    if(e.touches.length!==1||blocked(e.target)){ok=false;return}
+    ok=true;x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();
+  },{passive:true});
+  document.addEventListener("touchend",function(e){
+    if(!ok)return;ok=false;
+    var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(Math.abs(dx)<55||Math.abs(dx)<Math.abs(dy)*1.4||Date.now()-t0>800)return;
+    var i=ORDER.indexOf(curView),n=dx<0?i+1:i-1;
+    if(n<0||n>=ORDER.length)return;
+    show(ORDER[n],dx<0);
+  },{passive:true});
+})();
 
 /* ---------- звук ---------- */
 var audio=null,audioReady=false,soundTimer=null;
@@ -305,20 +331,31 @@ function tickClock(){
 }
 
 /* ---------- време ---------- */
+var CLOUD="M7 15h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7 6.5 4.25 4.25 0 0 0 7 15z";
+var ICONS={
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+  part:'<circle cx="8" cy="8" r="2.5"/><path d="M8 2.5V4M2.5 8H4M4.1 4.1l1 1M11.9 4.1l-1 1"/><path d="M9 21h8a3.5 3.5 0 0 0 .4-6.98A4.5 4.5 0 0 0 9 14a3.5 3.5 0 0 0 0 7z"/>',
+  cloud:'<path d="M7 19h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7 10.5 4.25 4.25 0 0 0 7 19z"/>',
+  fog:'<path d="M4 8h16M6 12h12M4 16h16M8 20h8"/>',
+  rain:'<path d="'+CLOUD+'"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  snow:'<path d="'+CLOUD+'"/><path d="M8 19h.01M12 20h.01M16 19h.01M10 22h.01M14 22h.01" stroke-width="2.4"/>',
+  storm:'<path d="'+CLOUD+'"/><path d="M12.5 15l-2.5 3.5h3.5L11 22"/>'
+};
+function wxIcon(k){return k?'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONS[k]+'</svg>':""}
 function wxText(c){
-  if(c===0)return["☀️","ясно"];if(c<=2)return["🌤️","предимно ясно"];if(c===3)return["☁️","облачно"];
-  if(c===45||c===48)return["🌫️","мъгла"];if(c>=51&&c<=57)return["🌦️","ръмеж"];if(c>=61&&c<=67)return["🌧️","дъжд"];
-  if(c>=71&&c<=77)return["🌨️","сняг"];if(c>=80&&c<=82)return["🌧️","превалявания"];if(c===85||c===86)return["🌨️","снеговалеж"];
-  if(c>=95)return["⛈️","гръмотевици"];return["",""];
+  if(c===0)return["sun","ясно"];if(c<=2)return["part","предимно ясно"];if(c===3)return["cloud","облачно"];
+  if(c===45||c===48)return["fog","мъгла"];if(c>=51&&c<=57)return["rain","ръмеж"];if(c>=61&&c<=67)return["rain","дъжд"];
+  if(c>=71&&c<=77)return["snow","сняг"];if(c>=80&&c<=82)return["rain","превалявания"];if(c===85||c===86)return["snow","снеговалеж"];
+  if(c>=95)return["storm","гръмотевици"];return["",""];
 }
 function loadWx(){
   var u="https://api.open-meteo.com/v1/forecast?latitude="+S.loc.lat+"&longitude="+S.loc.lon+"&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
   fetch(u).then(function(r){return r.json()}).then(function(j){
     var w=wxText(j.current.weather_code),t=Math.round(j.current.temperature_2m);
     var mx=Math.round(j.daily.temperature_2m_max[0]),mn=Math.round(j.daily.temperature_2m_min[0]);
-    $("#wx").textContent=w[0]+" "+t+"° · "+w[1]+" · "+mn+"°/"+mx+"°";
-    $("#dwx").textContent=w[0]+" "+t+"°";
-  }).catch(function(){$("#wx").textContent="";$("#dwx").textContent=""});
+    $("#wx").innerHTML=wxIcon(w[0])+t+"°<small>"+w[1]+" · "+mn+"°/"+mx+"°</small>";
+    $("#dwx").innerHTML=wxIcon(w[0])+t+"°";
+  }).catch(function(){$("#wx").innerHTML="";$("#dwx").innerHTML=""});
 }
 
 /* ---------- будилници ---------- */
